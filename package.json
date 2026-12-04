@@ -11,6 +11,8 @@
   "scripts": {
     "typecheck": "npm run typecheck --workspaces --if-present",
     "test": "vitest run",
+    "db:reset": "npm run db:reset --workspace=@webpulse/gateway",
+    "assets:generate": "npm run assets:generate --workspace=@webpulse/gateway",
     "dev:gateway": "npm run dev --workspace=@webpulse/gateway",
     "dev:chaos": "npm run dev --workspace=@webpulse/chaos-proxy",
     "dev:client:naive": "cross-env VITE_CLIENT_TIER=naive VITE_PROXY_URL=http://localhost:5001 npm run dev --workspace=@webpulse/client -- --port 4001 --strictPort",

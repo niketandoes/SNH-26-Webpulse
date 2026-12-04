@@ -44,3 +44,25 @@ All project changes are recorded below in chronological order with exact timesta
   - `npm test` passed (`3/3` tests in `packages/shared/src/__tests__/shared.test.ts`)
   - Verified `node:sqlite` (`DatabaseSync`) on Node `v24.21.0`
   - Verified production Vite builds for `@webpulse/client` and `@webpulse/console`
+
+---
+
+## Entry 3: Work Package 1B - SQLite Data Layer, Domain Seed, JSONL Export, and Tiered Media Assets
+
+- **When:** 2026-12-05 00:08 IST
+- **Why:** Implement embedded SQLite persistence (WAL mode via Node 24 built-in `node:sqlite`), deterministic 72-incident multi-step triage seed data, JSONL run artifact export, and genuine 4-tier media assets (`high`, `medium`, `thumbnail`, `text-only`) so WP 1C (Adaptive Gateway) and all benchmark scenarios have fast deterministic resets and measurable real-wire media savings without external databases.
+- **What Changed:**
+  - Created `apps/gateway/src/db/schema.sql` defining WAL-mode SQLite tables and indexes for `incidents`, `incident_steps`, `applied_mutations`, `telemetry_events`, and `benchmark_runs`
+  - Created `apps/gateway/src/db/database.ts` (`GatewayDatabase` typed repository wrapper over `node:sqlite` `DatabaseSync` with transaction support and full/compact/delta queries)
+  - Created `apps/gateway/src/db/seedData.ts` (deterministic 72-incident / 216-triage-step dataset across 4 field sectors and 12 themed site asset families)
+  - Created `apps/gateway/src/assets/generateAssets.ts` (pure-Node PNG + JSON generator producing valid browser-renderable `high` ~844 KB, `medium` ~182 KB, `thumbnail` ~27 KB, and `text-only` ~376 B asset variants on disk)
+  - Created `apps/gateway/src/db/jsonl.ts` (JSONL append/read helper writing run logs to `artifacts/runs/<run_id>.jsonl`)
+  - Created `apps/gateway/src/db/reset.ts` (`resetGatewayDatabase` helper and CLI entrypoint for `db:reset` and `assets:generate`)
+  - Created `apps/gateway/src/__tests__/database.test.ts` (unit tests for schema seeding, delta/compact queries, idempotent mutation records, telemetry batches, benchmark storage, JSONL export, and PNG/JSON asset verification)
+  - Added `db:reset` and `assets:generate` scripts to `package.json` and `apps/gateway/package.json`
+  - Updated `.gitignore` to exclude generated runtime directories `apps/gateway/data/` and `apps/gateway/assets/`
+- **Verification:**
+  - `npm run typecheck` passed across all 6 TypeScript workspaces
+  - `npm test` passed (`7/7` tests across 2 test files)
+  - `npm run assets:generate` generated 12 asset families x 4 tiers (min `high/thumbnail` size ratio `31x`, valid PNG headers verified)
+  - `npm run db:reset` recreated and seeded `apps/gateway/data/webpulse.sqlite` (72 incidents, 216 steps) in `35.63 ms` (well under `<500 ms` gate)

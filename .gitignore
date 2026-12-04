@@ -36,5 +36,7 @@ venv/
 *.sqlite
 *.sqlite-wal
 *.sqlite-shm
+apps/gateway/data/
+apps/gateway/assets/
 artifacts/
 ml/data/raw/

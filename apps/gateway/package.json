@@ -6,6 +6,8 @@
   "scripts": {
     "dev": "tsx watch src/index.ts",
     "start": "tsx src/index.ts",
+    "db:reset": "tsx src/db/reset.ts",
+    "assets:generate": "tsx src/db/reset.ts --only-assets",
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {
