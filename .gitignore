@@ -31,3 +31,10 @@ __pycache__/
 *.py[cod]
 .venv/
 venv/
+
+# Local SQLite & generated runtime artifacts
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+artifacts/
+ml/data/raw/

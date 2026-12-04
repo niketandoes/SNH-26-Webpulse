@@ -1,0 +1,16 @@
+{
+  "name": "@webpulse/benchmarks",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "benchmark:all": "tsx src/index.ts"
+  },
+  "dependencies": {
+    "@webpulse/shared": "*"
+  },
+  "devDependencies": {
+    "@types/node": "^22.13.10"
+  }
+}

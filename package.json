@@ -1,0 +1,30 @@
+{
+  "name": "webpulse-monorepo",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "packages/*",
+    "apps/*",
+    "benchmarks"
+  ],
+  "scripts": {
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "test": "vitest run",
+    "dev:gateway": "npm run dev --workspace=@webpulse/gateway",
+    "dev:chaos": "npm run dev --workspace=@webpulse/chaos-proxy",
+    "dev:client:naive": "cross-env VITE_CLIENT_TIER=naive VITE_PROXY_URL=http://localhost:5001 npm run dev --workspace=@webpulse/client -- --port 4001 --strictPort",
+    "dev:client:reactive": "cross-env VITE_CLIENT_TIER=reactive VITE_PROXY_URL=http://localhost:5002 npm run dev --workspace=@webpulse/client -- --port 4002 --strictPort",
+    "dev:client:predictive": "cross-env VITE_CLIENT_TIER=predictive VITE_PROXY_URL=http://localhost:5003 npm run dev --workspace=@webpulse/client -- --port 4003 --strictPort",
+    "dev:clients": "concurrently -n naive,reactive,predictive -c red,yellow,green \"npm run dev:client:naive\" \"npm run dev:client:reactive\" \"npm run dev:client:predictive\"",
+    "dev:console": "npm run dev --workspace=@webpulse/console -- --port 4000 --strictPort",
+    "dev:all": "concurrently -n gateway,chaos,console,naive,reactive,predictive -c cyan,magenta,blue,red,yellow,green \"npm run dev:gateway\" \"npm run dev:chaos\" \"npm run dev:console\" \"npm run dev:client:naive\" \"npm run dev:client:reactive\" \"npm run dev:client:predictive\""
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.2",
+    "cross-env": "^7.0.3",
+    "tsx": "^4.19.3",
+    "typescript": "^5.8.2",
+    "vitest": "^3.1.1"
+  }
+}
