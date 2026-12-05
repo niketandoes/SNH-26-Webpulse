@@ -1,28 +1,21 @@
-import http from 'node:http';
-import { PORTS } from '@webpulse/shared';
+import { ChaosCluster } from './chaosCluster.js';
 
-const controlServer = http.createServer((req, res) => {
-  if (req.url === '/health') {
-    res.writeHead(200, { 'Content-Type': 'application/json' });
-    res.end(
-      JSON.stringify({
-        status: 'ok',
-        service: 'webpulse-chaos-proxy',
-        controlPort: PORTS.CHAOS_CONTROL,
-        pipePorts: {
-          naive: PORTS.CHAOS_PIPE_NAIVE,
-          reactive: PORTS.CHAOS_PIPE_REACTIVE,
-          predictive: PORTS.CHAOS_PIPE_PREDICTIVE,
-        },
-      }),
-    );
-    return;
-  }
+const cluster = new ChaosCluster();
 
-  res.writeHead(404, { 'Content-Type': 'application/json' });
-  res.end(JSON.stringify({ error: 'Not implemented yet (WP 1D)' }));
+const start = async () => {
+  const ports = await cluster.start();
+  console.log(
+    `[chaos-proxy] control plane on http://127.0.0.1:${ports.controlPort} | ` +
+      `pipes: naive=:${ports.pipePorts.naive}, reactive=:${ports.pipePorts.reactive}, predictive=:${ports.pipePorts.predictive}`,
+  );
+};
+
+process.on('SIGINT', () => {
+  void cluster.stop().then(() => process.exit(0));
 });
 
-controlServer.listen(PORTS.CHAOS_CONTROL, '127.0.0.1', () => {
-  console.log(`[chaos-proxy] control plane listening on http://127.0.0.1:${PORTS.CHAOS_CONTROL}`);
+process.on('SIGTERM', () => {
+  void cluster.stop().then(() => process.exit(0));
 });
+
+void start();

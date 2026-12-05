@@ -40,3 +40,4 @@ apps/gateway/data/
 apps/gateway/assets/
 artifacts/
 ml/data/raw/
+ml/data/processed/*.csv

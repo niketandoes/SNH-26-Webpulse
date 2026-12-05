@@ -330,6 +330,49 @@ export class GatewayDatabase {
       );
   }
 
+  public updateIncident(incident: Incident): void {
+    this.db
+      .prepare(`
+        UPDATE incidents
+        SET title = ?,
+            severity = ?,
+            status = ?,
+            assignee = ?,
+            notes = ?,
+            version = ?,
+            field_timestamps_json = ?,
+            updated_at = ?
+        WHERE id = ?
+      `)
+      .run(
+        incident.title,
+        incident.severity,
+        incident.status,
+        incident.assignee,
+        incident.notes,
+        incident.version,
+        JSON.stringify(incident.fieldTimestamps),
+        incident.updatedAt,
+        incident.id,
+      );
+  }
+
+  public updateIncidentStep(
+    incidentId: string,
+    stepId: string,
+    completed: boolean,
+    updatedAt: number,
+  ): boolean {
+    const res = this.db
+      .prepare(`
+        UPDATE incident_steps
+        SET completed = ?, updated_at = ?
+        WHERE id = ? AND incident_id = ?
+      `)
+      .run(completed ? 1 : 0, updatedAt, stepId, incidentId);
+    return Number(res.changes) > 0;
+  }
+
   public insertTelemetryBatch(events: readonly TelemetrySnapshot[]): void {
     const stmt = this.db.prepare(`
       INSERT INTO telemetry_events (

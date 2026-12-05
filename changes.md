@@ -66,3 +66,92 @@ All project changes are recorded below in chronological order with exact timesta
   - `npm test` passed (`7/7` tests across 2 test files)
   - `npm run assets:generate` generated 12 asset families x 4 tiers (min `high/thumbnail` size ratio `31x`, valid PNG headers verified)
   - `npm run db:reset` recreated and seeded `apps/gateway/data/webpulse.sqlite` (72 incidents, 216 steps) in `35.63 ms` (well under `<500 ms` gate)
+
+---
+
+## Entry 4: Work Package 1C - Adaptive HTTP and WebSocket Sync Gateway (:6000)
+
+- **When:** 2026-12-05 00:14 IST
+- **Why:** Implement the full Adaptive API and WebSocket Sync Gateway backing WebPulse's media downgrade, structural delta/compact projections, native gzip request/response handling, server-side triage compute (partner to the Local Edge Web Worker), poison-pill-isolated idempotent batch reconciliation (`lww` + `strict 409` + `400` validation), lightweight WS heartbeats/push modes, and out-of-band telemetry/benchmark ingestion.
+- **What Changed:**
+  - Updated `apps/gateway/src/db/database.ts` with `updateIncident` and `updateIncidentStep` write methods
+  - Created `apps/gateway/src/services/mutationProcessor.ts` (`processMutationBatch`) executing each mutation in an isolated SQLite transaction with `idempotencyKey` deduplication (`duplicate_ignored`), schema validation (`400 rejected`), strict optimistic version checks (`409 conflict` with server state snapshot), and field-level Last-Write-Wins merging
+  - Created `apps/gateway/src/ws/syncHub.ts` (`SyncHub`) handling `/ws` ping/pong heartbeats, per-client push cadence (`realtime | throttled | paused`), and live telemetry broadcast to `/ws/telemetry` and SSE listeners
+  - Created `apps/gateway/src/app.ts` (`buildGatewayApp`) implementing:
+    - Incoming `Content-Encoding: gzip` decompression (`preParsing` hook clearing compressed `content-length`) and outgoing `Accept-Encoding: gzip` compression (`onSend` hook)
+    - `GET /api/media/:assetId` (4-tier media delivery with `ETag` / `304` and `X-Asset-Bytes`)
+    - `GET /api/incidents`, `GET /api/incidents/:id`, and `GET /api/incidents/:id/next-bundle` (`full | compact | delta`, `sinceVersion`, `ETag` / `304`, budgeted prefetch bundle)
+    - `POST /api/compute/triage-analytics` (shared deterministic `runTriageCompute` with `computeLocus: 'server'`)
+    - `POST /api/mutations/batch` and `PATCH /api/incidents/:id`
+    - `POST /api/telemetry/batch`, `GET /api/telemetry/events`, `GET /api/telemetry/stream` (SSE), `GET /ws/telemetry`, `POST /api/benchmarks`, `GET /api/benchmarks`, and `POST /api/admin/reset`
+  - Updated `apps/gateway/src/index.ts` to boot `buildGatewayApp` on `127.0.0.1:6000`
+  - Created `apps/gateway/src/__tests__/gateway.test.ts` (7 integration tests covering all WP 1C acceptance gates)
+- **Verification:**
+  - `npm run typecheck` passed across all 6 TypeScript workspaces
+  - `npm test` passed (`14/14` tests across 3 test files, including gzip round-trip, `>80%` compact+gzip / `>95%` delta payload savings, mixed batch with 10 valid + 1 malformed `400` + 1 conflict `409` + 1 duplicate, server/local compute parity, WS heartbeat/push, telemetry ingest, and admin reset)
+
+---
+
+## Entry 5: Work Package 1D - Deterministic Multi-Pipe Chunk-Level Chaos Proxy (:5000-:5003)
+
+- **When:** 2026-12-05 00:19 IST
+- **Why:** Complete Milestone M1 (Foundation and Shaping Verified) by building a genuine chunk-level token-bucket network shaper with three isolated HTTP/WS proxy pipes (`:5001` Naive, `:5002` Reactive, `:5003` Predictive) synchronized to a single Master Trace Clock (`:5000`), reproducing realistic mid-stream bandwidth caps, jitter, and synchronized `ECONNRESET` socket resets without cross-client interference.
+- **What Changed:**
+  - Created `apps/chaos-proxy/src/prng.ts` (stateless hash-based deterministic PRNG keyed by seed and 250 ms time bucket so all three pipes receive identical stochastic jitter/drop outcomes)
+  - Created `apps/chaos-proxy/src/tokenBucket.ts` (`TokenBucketTransform` Node Transform stream performing dynamic chunk-level bytes/sec throttling on both request and response streams plus immediate mid-flight `ECONNRESET` callbacks)
+  - Created `apps/chaos-proxy/src/scenarios.ts` defining all 6 canonical 250 ms-indexed scenarios (`tunnel_fade_15s`, `abrupt_blackout_15s`, `subway_flapping`, `congestion_ramp`, `high_packet_loss`, `burst_recovery_1000`), explicitly separating realistic gradual fade (`hasPrecursor: true`) from abrupt zero-warning blackout (`hasPrecursor: false`)
+  - Created `apps/chaos-proxy/src/pipeServer.ts` (`ChaosPipeServer`) giving each client tier an isolated `http.Server`, `WebSocketServer`, dedicated `http.Agent`, header-transparent HTTP/WS forwarding, and synchronized `terminateAllInFlight()` blackout socket severing
+  - Created `apps/chaos-proxy/src/chaosCluster.ts` (`ChaosCluster`) coordinating the Master Trace Clock, Control Plane API (`GET /health`, `GET /scenarios`, `GET /status`, `POST /run/start`, `POST /run/stop`, `POST /run/reset`, `POST /override`), and live `WS /events` broadcasts
+  - Updated `apps/chaos-proxy/src/index.ts` to boot `ChaosCluster` on `:5000`-`:5003`
+  - Created `apps/chaos-proxy/src/__tests__/chaosProxy.test.ts` (5 integration tests verifying scenarios, simultaneous 3-pipe `+/-10%` throughput accuracy, `<50 ms` synchronized mid-transfer `ECONNRESET`, cross-pipe isolation, and WebSocket latency/blackout shaping)
+- **Verification:**
+  - `npm run typecheck` passed across all 6 TypeScript workspaces
+  - `npm test` passed (`19/19` tests across 4 test files; 512 KB 3-pipe throttle hit `1640 ms` vs `1600 ms` theoretical, synchronized 3-pipe `ECONNRESET` spread `<50 ms`)
+  - Milestone M1 (Work Packages `1A`, `1B`, `1C`, `1D`) exit gate verified
+
+---
+
+## Entry 6: Work Packages 2A and 2B - Non-Circular 4G/LTE Dataset Pipeline and Passive Telemetry Collector
+
+- **When:** 2026-12-05 00:41 IST
+- **Why:** Complete all non-training work packages of Sub-Plan 2 before pausing ahead of RTX 4050 model training (WP 2C): build a genuine non-circular dataset combining real public Ghent University 4G/LTE mobility logs with stochastic Rayleigh/Markov channel augmentation (strict zero-leakage session splits), and implement the passive-first browser telemetry collector with bit-exact Python-to-TypeScript feature parity.
+- **What Changed:**
+  - Created `ml/src/features.py` (canonical 11-feature 10-second rolling-window extractor matching `TELEMETRY_FEATURE_NAMES`)
+  - Created `ml/src/traces.py` (public Ghent 4G/LTE trace downloader/parser with OS `curl` TLS fallback, M/M/1 queueing latency coupling, stochastic Rayleigh/Markov fading generator with gradual fades, transient false-alarm blips, and abrupt zero-warning blackouts, `[t+5s, t+15s]` horizon labeler, and session-strict stratified train/val/test splitter)
+  - Created `ml/scripts/prepare_dataset.py` producing `ml/data/processed/{train,val,test}.csv`, `ml/data/processed/dataset_summary.json`, and 100 real held-out parity windows in `ml/artifacts/feature_parity_vectors.json`
+  - Created `packages/shared/src/telemetry.ts` (`computeFeatureVector`, `featureVectorToFloat32Array`, `TelemetryRingBuffer`) and exported it from `packages/shared/src/index.ts`
+  - Created `apps/client/src/runtime/telemetryCollector.ts` (`PassiveTelemetryCollector`) prioritizing `PerformanceResourceTiming` and passive fetch tracking, ~24-byte WS heartbeats (`<1 KB/min` idle in `OPTIMAL`), `0` active probes during `CRITICAL_PREEMPT` traffic bursts, hard-loss fast-path detection, and exponential-backoff `HEAD /health` reachability recovery in `OFFLINE_FIRST`
+  - Created `packages/shared/src/__tests__/telemetryParity.test.ts` (verifying Python-vs-TypeScript feature parity `< 1e-5` across 100 real held-out windows + cold-start/warmup behavior)
+  - Created `apps/client/src/runtime/__tests__/telemetryCollector.test.ts` (verifying `< 1 KB/min` idle probe overhead, `0` probes during `CRITICAL_PREEMPT` bursts, hard-loss detection, and `OFFLINE_FIRST` recovery)
+  - Updated `.gitignore` to exclude generated CSV splits (`ml/data/processed/*.csv`)
+- **Verification:**
+  - `python ml/scripts/prepare_dataset.py` fetched and parsed 40 real Ghent 4G mobility logs + generated 36 stochastic sessions (`21,441` labeled 1 Hz windows across 76 sessions; zero session leakage asserted)
+  - `npm run typecheck` passed across all 6 TypeScript workspaces
+  - `npm test` passed (`24/24` tests across 6 test files, including Python-TS feature parity `< 1e-5` over 100 windows and `< 1 KB/min` passive telemetry overhead)
+  - Paused prior to WP 2C (model training) as requested
+
+---
+
+## Entry 7: Work Packages 2C and 2D - 3-Family ML Bakeoff and <20 KB Pure TypeScript Web Worker Predictor
+
+- **When:** 2026-12-05 00:56 IST
+- **Why:** Complete Sub-Plan 2 and Milestone M2 (Verified Edge Prediction): train and calibrate three distinct model families (Naive EWMA Heuristic vs. LightGBM vs. Compact MLP) on strictly session-isolated Ghent 4G + stochastic wireless traces, persist auditable held-out evaluation reports, and compile the winning model into a `<20 KB` pure TypeScript Web Worker eliminating `onnxruntime-web` WASM bundle bloat while maintaining `< 1e-5` Python-to-TypeScript numeric parity.
+- **What Changed:**
+  - Created isolated Python virtual environment `ml/.venv` (gitignored) with `numpy-2.5.5`, `scikit-learn-1.9.1`, and `lightgbm-4.7.0`
+  - Created `ml/train_and_eval.py` comparing Naive EWMA / Static Threshold vs. LightGBM (28 trees, depth 4) vs. Compact MLP (24-12-1, 601 params) with Platt calibration and threshold tuning strictly on `val.csv` and single-pass evaluation on held-out `test.csv`
+  - Generated auditable ML artifacts:
+    - `ml/artifacts/model_eval_report.json` and `ml/artifacts/model_eval_report.md`
+    - `ml/artifacts/winning_model.json` (Compact MLP selected on validation PR-AUC `0.5408` / F1 `0.5447`)
+    - `ml/artifacts/parity_vectors.json` (500 held-out test vectors with Python reference probabilities)
+  - Created `ml/scripts/export_ts_model.py` supporting both LightGBM flat tree walker and Compact MLP typed-array export with hard `< 20 KB` gzipped / `< 40 KB` uncompressed assertions
+  - Generated `apps/client/src/workers/predictorModel.generated.ts` (`10.45 KB` uncompressed, `4.66 KB` gzipped, zero WASM/ONNX dependencies, includes live `topDrivers` explainability)
+  - Created `apps/client/src/workers/predictor.worker.ts` (dedicated off-main-thread inference Web Worker)
+  - Created `apps/client/src/runtime/predictorClient.ts` (`EdgePredictorClient` async main-thread bridge with Node/Vitest synchronous fallback)
+  - Created `apps/client/src/workers/__tests__/predictor.test.ts` (verifying `< 20 KB` budget, zero WASM imports, 500-vector Python-TS numeric parity `< 1e-5`, `< 1 ms` p99 latency, and calm vs. fading link discrimination)
+- **Verification:**
+  - Held-out test metrics (`3,579` rows): Naive EWMA F1 `0.0236` / PR-AUC `0.2887` vs. LightGBM F1 `0.4076` / PR-AUC `0.4007` (FPR `3.17%`, median lead `5.0s`) vs. Compact MLP F1 `0.4054` / ROC-AUC `0.8337` (Recall `47.77%`, median lead `6.0s`, mean lead `7.23s`)
+  - Exported TS predictor size: `4.66 KB` gzipped (`10.45 KB` uncompressed)
+  - `npm run typecheck` passed across all 6 workspaces
+  - `npm test` passed (`27/27` tests across 7 test files; 500-vector parity `< 1e-5`, p99 `< 1 ms`)
+  - `npm run build --workspace=@webpulse/client` succeeded cleanly in `535 ms`
+  - Milestone M2 (Work Packages `2A`, `2B`, `2C`, `2D`) exit gate verified

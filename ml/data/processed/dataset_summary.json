@@ -1,0 +1,77 @@
+{
+  "feature_names": [
+    "rtt_ms_last",
+    "rtt_ms_mean",
+    "rtt_ms_p95",
+    "rtt_slope",
+    "jitter_ms",
+    "throughput_kbps_last",
+    "throughput_slope",
+    "inflight_max_age_ms",
+    "stall_ratio",
+    "ws_heartbeat_skew_ms",
+    "recent_error_rate"
+  ],
+  "window_size_s": 10,
+  "horizon_s": [
+    5,
+    15
+  ],
+  "zero_session_leakage_verified": true,
+  "splits": {
+    "train": {
+      "split": "train",
+      "sessions": 53,
+      "rows": 14632,
+      "positive_count": 1152,
+      "negative_count": 13480,
+      "positive_rate": 0.0787,
+      "event_types": {
+        "stable": 12590,
+        "gradual_fade": 1152,
+        "abrupt_blackout": 793,
+        "transient_blip": 97
+      },
+      "sources": {
+        "ghent_4g": 11405,
+        "stochastic_fading": 3227
+      }
+    },
+    "val": {
+      "split": "val",
+      "sessions": 11,
+      "rows": 3230,
+      "positive_count": 241,
+      "negative_count": 2989,
+      "positive_rate": 0.0746,
+      "event_types": {
+        "stable": 2946,
+        "abrupt_blackout": 35,
+        "gradual_fade": 241,
+        "transient_blip": 8
+      },
+      "sources": {
+        "ghent_4g": 2596,
+        "stochastic_fading": 634
+      }
+    },
+    "test": {
+      "split": "test",
+      "sessions": 12,
+      "rows": 3579,
+      "positive_count": 314,
+      "negative_count": 3265,
+      "positive_rate": 0.0877,
+      "event_types": {
+        "stable": 2963,
+        "gradual_fade": 314,
+        "abrupt_blackout": 298,
+        "transient_blip": 4
+      },
+      "sources": {
+        "ghent_4g": 2821,
+        "stochastic_fading": 758
+      }
+    }
+  }
+}
