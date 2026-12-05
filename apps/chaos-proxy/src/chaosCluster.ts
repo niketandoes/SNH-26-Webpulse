@@ -13,6 +13,7 @@ import { getFrameAtTime, PASSTHROUGH_FRAME, SCENARIOS, TICK_MS } from './scenari
 
 export interface ChaosClusterOptions {
   controlPort?: number;
+  listenHost?: string;
   pipePorts?: Record<ClientTier, number>;
   upstreamHost?: string;
   upstreamPort?: number;
@@ -49,6 +50,7 @@ function writeJson(res: http.ServerResponse, status: number, body: unknown): voi
 
 export class ChaosCluster {
   private readonly controlPort: number;
+  private readonly listenHost: string;
   private actualControlPort: number;
   private readonly controlServer: http.Server;
   private readonly eventsWss: WebSocketServer;
@@ -68,8 +70,9 @@ export class ChaosCluster {
 
   constructor(options: ChaosClusterOptions = {}) {
     this.controlPort = options.controlPort ?? PORTS.CHAOS_CONTROL;
+    this.listenHost = options.listenHost ?? process.env.HOST ?? '127.0.0.1';
     this.actualControlPort = this.controlPort;
-    const upstreamHost = options.upstreamHost ?? '127.0.0.1';
+    const upstreamHost = options.upstreamHost ?? process.env.GATEWAY_HOST ?? '127.0.0.1';
     const upstreamPort = options.upstreamPort ?? PORTS.GATEWAY;
 
     const pipePorts = options.pipePorts ?? {
@@ -88,6 +91,7 @@ export class ChaosCluster {
       naive: new ChaosPipeServer({
         tier: 'naive',
         listenPort: pipePorts.naive,
+        listenHost: this.listenHost,
         upstreamHost,
         upstreamPort,
         clock: clockCtx,
@@ -95,6 +99,7 @@ export class ChaosCluster {
       reactive: new ChaosPipeServer({
         tier: 'reactive',
         listenPort: pipePorts.reactive,
+        listenHost: this.listenHost,
         upstreamHost,
         upstreamPort,
         clock: clockCtx,
@@ -102,6 +107,7 @@ export class ChaosCluster {
       predictive: new ChaosPipeServer({
         tier: 'predictive',
         listenPort: pipePorts.predictive,
+        listenHost: this.listenHost,
         upstreamHost,
         upstreamPort,
         clock: clockCtx,
@@ -140,7 +146,7 @@ export class ChaosCluster {
 
     await new Promise<void>((resolve, reject) => {
       this.controlServer.once('error', reject);
-      this.controlServer.listen(this.controlPort, '127.0.0.1', () => {
+      this.controlServer.listen(this.controlPort, this.listenHost, () => {
         this.controlServer.off('error', reject);
         const addr = this.controlServer.address() as AddressInfo | null;
         if (addr) {

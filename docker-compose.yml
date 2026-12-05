@@ -1,0 +1,90 @@
+services:
+  gateway:
+    build:
+      context: .
+      target: gateway
+    ports:
+      - "6000:6000"
+    volumes:
+      - webpulse_sqlite:/app/apps/gateway/data
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:6000/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  chaos-proxy:
+    build:
+      context: .
+      target: chaos-proxy
+    environment:
+      HOST: "0.0.0.0"
+      GATEWAY_HOST: "gateway"
+    ports:
+      - "5000:5000"
+      - "5001:5001"
+      - "5002:5002"
+      - "5003:5003"
+    depends_on:
+      gateway:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:5000/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  client-naive:
+    build:
+      context: .
+      target: client
+      args:
+        VITE_CLIENT_TIER: naive
+        VITE_PROXY_URL: http://localhost:5001
+        CLIENT_PORT: "4001"
+    ports:
+      - "4001:4001"
+    depends_on:
+      chaos-proxy:
+        condition: service_healthy
+
+  client-reactive:
+    build:
+      context: .
+      target: client
+      args:
+        VITE_CLIENT_TIER: reactive
+        VITE_PROXY_URL: http://localhost:5002
+        CLIENT_PORT: "4002"
+    ports:
+      - "4002:4002"
+    depends_on:
+      chaos-proxy:
+        condition: service_healthy
+
+  client-predictive:
+    build:
+      context: .
+      target: client
+      args:
+        VITE_CLIENT_TIER: predictive
+        VITE_PROXY_URL: http://localhost:5003
+        CLIENT_PORT: "4003"
+    ports:
+      - "4003:4003"
+    depends_on:
+      chaos-proxy:
+        condition: service_healthy
+
+  console:
+    build:
+      context: .
+      target: console
+    ports:
+      - "4000:4000"
+    depends_on:
+      chaos-proxy:
+        condition: service_healthy
+
+volumes:
+  webpulse_sqlite:

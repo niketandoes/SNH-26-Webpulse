@@ -11,6 +11,8 @@
   "scripts": {
     "typecheck": "npm run typecheck --workspaces --if-present",
     "test": "vitest run",
+    "benchmark:all": "npm run benchmark:all --workspace=@webpulse/benchmarks",
+    "verify:chaos": "npm run verify:chaos --workspace=@webpulse/benchmarks",
     "db:reset": "npm run db:reset --workspace=@webpulse/gateway",
     "assets:generate": "npm run assets:generate --workspace=@webpulse/gateway",
     "dev:gateway": "npm run dev --workspace=@webpulse/gateway",

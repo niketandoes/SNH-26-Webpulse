@@ -1,0 +1,10 @@
+node_modules
+.git
+ml/.venv
+ml/data/raw
+ml/data/processed/*.csv
+apps/gateway/data
+apps/gateway/assets
+artifacts
+dist
+*.log

@@ -1,6 +1,13 @@
-import { PORTS, TRACE_SCENARIO_IDS } from '@webpulse/shared';
+import { runFullBenchmarkSuite } from './runSuite.js';
 
-console.log('[benchmarks] scaffold ready', {
-  chaosControlPort: PORTS.CHAOS_CONTROL,
-  scenarios: TRACE_SCENARIO_IDS,
-});
+const realtime = process.argv.includes('--realtime');
+const timeScale = realtime ? 1 : 5;
+
+void runFullBenchmarkSuite({ timeScale })
+  .then(() => {
+    process.exit(0);
+  })
+  .catch((err) => {
+    console.error('[benchmarks] failed:', err);
+    process.exit(1);
+  });

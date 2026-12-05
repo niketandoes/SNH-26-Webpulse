@@ -214,3 +214,24 @@ All project changes are recorded below in chronological order with exact timesta
   - `npm run build --workspace=@webpulse/client` succeeded (`predictor.worker` `8.07 kB`, `compute.worker` `2.22 kB`, zero WASM)
   - `npm run build --workspace=@webpulse/console` succeeded cleanly (`558 ms`)
   - Milestone M4 (Work Packages `4A`-`4C`) exit gate verified
+
+---
+
+## Entry 10: Sub-Plan 5 (Work Packages 5A-5D) - 3-Way Chaos Benchmarks, 6-Gate Hardening, Docker Packaging, and Final Documentation
+
+- **When:** 2026-12-05 14:49 IST
+- **Why:** Complete Milestones M5 and M6 (all remaining project work packages): prove every claim with an automated 3-way Chaos Benchmark Suite across all 6 scenarios (Naive Baseline vs. Reactive PWA vs. WebPulse Predictive), automate all 6 fault-injection and bundle-hygiene hardening gates, provide clean one-command Docker Compose packaging without Postgres/Redis bloat, and deliver an engineering-grade `README.md` and 3-minute live walkthrough script backed exclusively by frozen measured outputs.
+- **What Changed:**
+  - Created `benchmarks/src/runSuite.ts` and updated `benchmarks/src/index.ts` (WP 5A: automated 3-way runner executing all 6 scenarios over real SQLite Gateway and multi-pipe ChaosCluster, persisting runs into SQLite `benchmark_runs` and writing `artifacts/benchmarks/latest.json`, `latest.jsonl`, and `REPORT.md`)
+  - Created `benchmarks/src/verifyChaos.ts` (WP 5B: 6-gate hardening audit verifying 1,000-mutation burst + 409/400 poison-pill DLQ + 26/26 duplicate replay idempotency, `<10 ms` foreground prefetch preemption, Service Worker offline reload cache buckets, `<1s` abrupt blackout fast-path + Local Edge compute, 60s subway flapping anti-oscillation, and zero-WASM `<20 KB` predictor worker bundle hygiene)
+  - Added `benchmark:all` and `verify:chaos` scripts to `package.json` and `benchmarks/package.json`
+  - Updated `apps/gateway/src/index.ts`, `apps/chaos-proxy/src/pipeServer.ts`, and `apps/chaos-proxy/src/chaosCluster.ts` to support `HOST` and `GATEWAY_HOST` environment variables for container networking while preserving `127.0.0.1` localhost defaults
+  - Created `.dockerignore`, multi-stage `Dockerfile` (`node:24-alpine` with built-in `node:sqlite`), and `docker-compose.yml` (WP 5C: `gateway`, `chaos-proxy`, isolated `client-naive` `:4001`, `client-reactive` `:4002`, `client-predictive` `:4003`, and `console` `:4000` with `/health` healthchecks)
+  - Created `README.md` and `docs/DEMO_SCRIPT.md` (WP 5D: complete 7-lever table, architecture diagram, honest gradual-fade vs. abrupt-blackout scope note, frozen ML bakeoff table, frozen 3-way benchmark results table, 6-gate hardening summary, startup/reproduction commands, and 3-minute live walkthrough script)
+- **Verification:**
+  - `docker compose config -q` passed cleanly
+  - `npm run typecheck` passed across all 6 workspaces
+  - `npm test` passed (`37/37` tests across 11 test files)
+  - `npm run verify:chaos` passed (`6/6` hardening gates: 998 applied + 2 DLQ + 26/26 duplicates ignored, `0.15 ms` abort preemption, `0.29 ms` abrupt offline switch, `1` bounded flapping transition, `0` WASM/ONNX assets, `predictor.worker` = `7.88 KB` / `3.89 KB` gzip)
+  - `npm run benchmark:all` completed all 6 scenarios (`WebPulse = 100.0%` workflow continuity across all 6 scenarios, `71.5%`-`96.4%` wire savings vs. Naive, `0.0%` mutation loss, `0.0%` duplicates, `2` poison pills cleanly isolated in DLQ during `burst_recovery_1000`)
+  - Milestones M5 and M6 exit gates verified

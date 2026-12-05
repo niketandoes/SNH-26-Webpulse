@@ -14,6 +14,7 @@ export interface PipeClockContext {
 export interface ChaosPipeOptions {
   tier: ClientTier;
   listenPort: number;
+  listenHost?: string;
   upstreamHost: string;
   upstreamPort: number;
   clock: PipeClockContext;
@@ -32,6 +33,7 @@ interface ActiveTransfer {
 export class ChaosPipeServer {
   public readonly tier: ClientTier;
   private readonly listenPort: number;
+  private readonly listenHost: string;
   private readonly upstreamHost: string;
   private readonly upstreamPort: number;
   private readonly clock: PipeClockContext;
@@ -52,6 +54,7 @@ export class ChaosPipeServer {
   constructor(options: ChaosPipeOptions) {
     this.tier = options.tier;
     this.listenPort = options.listenPort;
+    this.listenHost = options.listenHost ?? '127.0.0.1';
     this.actualPort = options.listenPort;
     this.upstreamHost = options.upstreamHost;
     this.upstreamPort = options.upstreamPort;
@@ -75,7 +78,7 @@ export class ChaosPipeServer {
   public async start(): Promise<number> {
     await new Promise<void>((resolve, reject) => {
       this.server.once('error', reject);
-      this.server.listen(this.listenPort, '127.0.0.1', () => {
+      this.server.listen(this.listenPort, this.listenHost, () => {
         this.server.off('error', reject);
         const addr = this.server.address() as AddressInfo | null;
         if (addr) {
