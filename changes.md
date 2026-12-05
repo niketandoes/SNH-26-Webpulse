@@ -181,3 +181,36 @@ All project changes are recorded below in chronological order with exact timesta
     - Server vs. Local Edge Compute verified bit-identical with `<20 ms` local execution and timeout failover
   - `npm run build --workspace=@webpulse/client` succeeded cleanly in `764 ms`
   - Milestone M3 (Work Packages `3A`-`3E`) exit gate verified
+
+---
+
+## Entry 9: Sub-Plan 4 (Work Packages 4A-4C) - Field Incident Workspace UI, 3-Tier Runtime Orchestrator, and Observability Race Console
+
+- **When:** 2026-12-05 14:42 IST
+- **Why:** Complete Milestone M4 (3-Tier Live Workspace and Console) by wiring the Sub-Plan 2 and 3 runtime modules into a unified tier-aware orchestrator (`naive`, `reactive`, `predictive`), building the interactive Field Incident and Asset Triage Workspace UI with live 7-lever adaptation telemetry HUD and conflict inspector, and creating the Observability and Split-Screen Race Console (`:4000`) hosting isolated client origins (`:4001`, `:4002`, `:4003`) with synchronized real-time charts and benchmark export.
+- **What Changed:**
+  - Updated `apps/client/src/runtime/syncEngine.ts` (added `alwaysFullProjection` option for `naive` tier and `queueOnly` option for offline burst injection)
+  - Updated `apps/client/src/runtime/transport.ts` (added `fetchIncidentDetail` foreground fetch helper)
+  - Updated `apps/client/src/runtime/telemetryCollector.ts` (added `rescheduleOfflineProbe` helper to support two-probe `OFFLINE_FIRST -> RECONCILING` recovery)
+  - Created `apps/client/src/runtime/webpulseRuntime.ts` and `apps/client/src/runtime/runtimeEnv.ts` (`WebPulseRuntime` orchestrating telemetry, `<20 KB` predictor, Hysteresis FSM, budgeted prefetch, graduated sync, WAL+DLQ, compute router, Service Worker, out-of-band telemetry reporting, `postMessage` console hooks, and `window.__WEBPULSE_HARNESS__`)
+  - Created `apps/client/src/state/RuntimeContext.tsx` (`RuntimeProvider`, `useRuntime`, `useSnapshot` backed by `useSyncExternalStore`)
+  - Created Field Incident Workspace UI components in `apps/client/src/components/`:
+    - `Hud.tsx` (tier badge, FSM state pill, `P(degrade 5-15s)` meter + top drivers, `Compute: Server / Local Edge` badge, sync cadence, media tier, gzip+delta savings, prefetch budget, SW status, WAL/DLQ/lost counter)
+    - `AdaptiveMedia.tsx` (tiered site media viewer with graceful `text-only` fallback)
+    - `IncidentList.tsx` (priority-ranked queue)
+    - `IncidentDetail.tsx` (site media, multi-step triage checklist, field editor with strict `409` lock toggle)
+    - `AnalyticsPanel.tsx` (debounced search, sector/severity filters, priority weight sliders, live bar charts, Server vs. Local Edge badge)
+    - `DlqDialog.tsx` (native modal `<dialog>` with `showModal()`, `closedby="any"` + fallback, Accept Server State & Rebase and Retry controls)
+  - Updated `apps/client/src/App.tsx` and `apps/client/src/index.css` (native modal `<dialog>` scroll containment CSS)
+  - Created Observability and Race Console (`apps/console/src/`):
+    - `useLiveData.ts` (live Chaos Control `:5000/events` WS, Gateway `:6000/ws/telemetry` WS, and iframe `postMessage` status hooks)
+    - `LineChart.tsx` (lightweight SVG charts with log-scale bandwidth, threshold lines, and FSM transition markers)
+    - `BenchmarkViewer.tsx` (SQLite benchmark run table with JSON and Markdown downloads)
+    - `App.tsx` (scenario selector, synchronized 2-way/3-way split-screen iframes across `:4001`/`:4002`/`:4003`, 1,000-mutation burst injector, ground-truth vs. prediction charts with live warning lead time, and 3-tier comparison cards)
+  - Created `apps/gateway/src/__tests__/threeTierRuntime.test.ts` (live 3-tier integration test against real SQLite Gateway and multi-pipe ChaosCluster)
+- **Verification:**
+  - `npm run typecheck` passed across all 6 TypeScript workspaces
+  - `npm test` passed (`37/37` tests across 11 test files, verifying Naive fails/loses edits on blackout, Reactive queues writes but fails server-only compute and uncached steps, and WebPulse Predictive sustains `Compute: Local Edge` `<50 ms`, local open, and 0 lost mutations)
+  - `npm run build --workspace=@webpulse/client` succeeded (`predictor.worker` `8.07 kB`, `compute.worker` `2.22 kB`, zero WASM)
+  - `npm run build --workspace=@webpulse/console` succeeded cleanly (`558 ms`)
+  - Milestone M4 (Work Packages `4A`-`4C`) exit gate verified

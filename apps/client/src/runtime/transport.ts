@@ -258,6 +258,42 @@ export class AdaptiveTransport {
     }
   }
 
+  public async fetchIncidentDetail(options: {
+    incidentId: string;
+    fsmState: FsmState;
+    signal?: AbortSignal;
+  }): Promise<Incident> {
+    this.onForegroundAction?.();
+    const url = `${this.proxyBaseUrl}/api/incidents/${encodeURIComponent(options.incidentId)}`;
+    const reqId = `detail-${++this.reqCounter}`;
+    this.telemetry?.trackRequestStart(reqId);
+    try {
+      const init: RequestInit & { priority?: 'high' | 'low' | 'auto' } = {
+        method: 'GET',
+        headers: {
+          [HEADERS.CLIENT_TIER]: this.clientTier,
+          [HEADERS.CLIENT_STATE]: options.fsmState,
+        },
+        signal: options.signal,
+        priority: 'high',
+      };
+      const res = await this.fetchFn(url, init);
+      if (!res.ok) {
+        this.telemetry?.trackRequestError(reqId, `http_${res.status}`);
+        throw new Error(`GET incident detail failed with ${res.status}`);
+      }
+      const text = await res.text();
+      const bytes = new TextEncoder().encode(text).byteLength;
+      this.wireBytesRx += bytes;
+      this.rawBytesBeforeOpt += bytes;
+      this.telemetry?.trackRequestEnd(reqId, bytes);
+      return JSON.parse(text) as Incident;
+    } catch (err) {
+      this.telemetry?.trackRequestError(reqId, err instanceof Error ? err.message : 'fetch_failed');
+      throw err;
+    }
+  }
+
   public async fetchNextStepBundle(options: {
     incidentId: string;
     fsmState: FsmState;

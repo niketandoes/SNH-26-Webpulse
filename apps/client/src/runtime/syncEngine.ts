@@ -41,6 +41,8 @@ export interface AdaptiveSyncEngineOptions {
   transport: AdaptiveTransport;
   /** Optional custom pacing delay between RECONCILING token-bucket batches (ms). */
   drainBatchPacingMs?: (rttMs: number) => number;
+  /** Naive baseline: always pull full JSON (no delta projection / sinceVersion). */
+  alwaysFullProjection?: boolean;
   onIncidentsChanged?: (incidents: Incident[]) => void;
   onConflict?: (item: DeadLetterItem) => void;
   onNetworkDrainError?: (err: unknown) => void;
@@ -67,6 +69,7 @@ export class AdaptiveSyncEngine {
   private readonly onIncidentsChanged?: (incidents: Incident[]) => void;
   private readonly onConflict?: (item: DeadLetterItem) => void;
   private readonly onNetworkDrainError?: (err: unknown) => void;
+  private readonly alwaysFullProjection: boolean;
 
   private fsmState: FsmState = 'OPTIMAL';
   private syncMode: SyncMode = 'realtime';
@@ -94,6 +97,7 @@ export class AdaptiveSyncEngine {
     this.onIncidentsChanged = options.onIncidentsChanged;
     this.onConflict = options.onConflict;
     this.onNetworkDrainError = options.onNetworkDrainError;
+    this.alwaysFullProjection = options.alwaysFullProjection ?? false;
   }
 
   public start(): void {
@@ -164,18 +168,18 @@ export class AdaptiveSyncEngine {
       return await this.storage.listIncidents();
     }
 
-    const projection =
-      this.maxKnownVersion === 0
+    const projection = this.alwaysFullProjection
+      ? 'full'
+      : this.maxKnownVersion === 0
         ? this.fsmState === 'OPTIMAL'
           ? 'full'
           : 'compact'
-        : this.fsmState === 'OPTIMAL'
-          ? 'delta'
-          : 'delta';
+        : 'delta';
 
     const res = await this.transport.fetchIncidents({
       projection,
-      sinceVersion: this.maxKnownVersion > 0 ? this.maxKnownVersion : undefined,
+      sinceVersion:
+        !this.alwaysFullProjection && this.maxKnownVersion > 0 ? this.maxKnownVersion : undefined,
       fsmState: this.fsmState,
       isBackground,
     });
@@ -204,6 +208,8 @@ export class AdaptiveSyncEngine {
     priority?: MutationPriority;
     idempotencyKey?: string;
     forceBaseVersion?: number;
+    /** Durably queue in the WAL but never attempt a network send (burst injection). */
+    queueOnly?: boolean;
   }): Promise<{ envelope: MutationEnvelope; sentImmediately: boolean }> {
     const existing = await this.storage.getIncident(params.incidentId);
     const minimalPatch = computeMinimalFieldDelta(existing ?? undefined, params.patch);
@@ -256,8 +262,9 @@ export class AdaptiveSyncEngine {
 
     // 3. Direct send only in OPTIMAL (or high-priority in DEGRADING_WARNING)
     const shouldSendNow =
-      this.fsmState === 'OPTIMAL' ||
-      (this.fsmState === 'DEGRADING_WARNING' && envelope.priority === 'high');
+      !params.queueOnly &&
+      (this.fsmState === 'OPTIMAL' ||
+        (this.fsmState === 'DEGRADING_WARNING' && envelope.priority === 'high'));
 
     if (shouldSendNow) {
       try {

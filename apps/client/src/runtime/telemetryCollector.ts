@@ -497,6 +497,45 @@ export class PassiveTelemetryCollector {
     }
   }
 
+  /**
+   * Schedules a fast follow-up HEAD /health probe while OFFLINE_FIRST. Used by the
+   * runtime to confirm recovery with a second consecutive healthy probe (the FSM
+   * requires two probes with RTT < 250 ms before entering RECONCILING).
+   */
+  public rescheduleOfflineProbe(delayMs = 1000): void {
+    if (!this.started || this.fsmState !== 'OFFLINE_FIRST') {
+      return;
+    }
+    if (this.reachabilityTimer) {
+      clearTimeout(this.reachabilityTimer);
+    }
+    this.reachabilityTimer = setTimeout(() => {
+      this.reachabilityTimer = null;
+      void this.runOfflineProbe();
+    }, delayMs);
+  }
+
+  private async runOfflineProbe(): Promise<void> {
+    if (!this.started || this.fsmState !== 'OFFLINE_FIRST') {
+      return;
+    }
+    const start = this.nowMs();
+    try {
+      const res = await this.fetchFn(`${this.proxyBaseUrl}/health`, {
+        method: 'HEAD',
+        cache: 'no-store',
+      });
+      if (res.ok) {
+        const rtt = Math.max(1, this.nowMs() - start);
+        this.onReachabilityRestored?.(rtt);
+        return;
+      }
+    } catch {
+      // Still offline; continue exponential backoff
+    }
+    this.scheduleOfflineReachabilityCheck();
+  }
+
   private scheduleOfflineReachabilityCheck(): void {
     if (!this.started || this.fsmState !== 'OFFLINE_FIRST') {
       return;
@@ -507,26 +546,9 @@ export class PassiveTelemetryCollector {
       ]!;
     this.offlineBackoffIdx += 1;
 
-    this.reachabilityTimer = setTimeout(async () => {
+    this.reachabilityTimer = setTimeout(() => {
       this.reachabilityTimer = null;
-      if (!this.started || this.fsmState !== 'OFFLINE_FIRST') {
-        return;
-      }
-      const start = this.nowMs();
-      try {
-        const res = await this.fetchFn(`${this.proxyBaseUrl}/health`, {
-          method: 'HEAD',
-          cache: 'no-store',
-        });
-        if (res.ok) {
-          const rtt = Math.max(1, this.nowMs() - start);
-          this.onReachabilityRestored?.(rtt);
-          return;
-        }
-      } catch {
-        // Still offline; continue exponential backoff
-      }
-      this.scheduleOfflineReachabilityCheck();
+      void this.runOfflineProbe();
     }, delayMs);
   }
 }
