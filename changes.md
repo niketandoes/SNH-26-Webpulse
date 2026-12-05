@@ -155,3 +155,29 @@ All project changes are recorded below in chronological order with exact timesta
   - `npm test` passed (`27/27` tests across 7 test files; 500-vector parity `< 1e-5`, p99 `< 1 ms`)
   - `npm run build --workspace=@webpulse/client` succeeded cleanly in `535 ms`
   - Milestone M2 (Work Packages `2A`, `2B`, `2C`, `2D`) exit gate verified
+
+---
+
+## Entry 8: Sub-Plan 3 (Work Packages 3A-3E) - Complete 7-Lever Adaptive Client Runtime
+
+- **When:** 2026-12-05 13:56 IST
+- **Why:** Complete Milestone M3 (Full 7-Lever Runtime Complete) by building the browser-side predictive control plane covering every `SNH-WD-04` requirement: Hysteresis FSM with anti-flapping dwell timers and abrupt-blackout fast path, Service Worker + Cache Storage protecting offline reloads, byte-budgeted prefetcher with foreground `AbortController` preemption and `priority: 'low'`, native `CompressionStream('gzip')` + structural delta transport, graduated sync frequency (`2s -> 10s -> paused -> token-bucket drain`), IndexedDB WAL + Dead-Letter Queue for poison-pill isolation, and the Server-to-Local-Edge Compute Web Worker switcher.
+- **What Changed:**
+  - Created `apps/client/src/runtime/fsm.ts` (WP 3A: 5-state `HysteresisAdaptationFsm`, full 7-lever `getPolicyForState` matrix, consecutive escalation ticks, 5s/6s de-escalation dwell timers, and `reportHardConnectivityLoss` fast path)
+  - Created `apps/client/public/sw.js` and `apps/client/src/runtime/serviceWorkerBridge.ts` (WP 3B: isolated `webpulse-shell-v1`, `webpulse-prefetch-v1` with 15 MB LRU cap, and `webpulse-media-v1` caches; FSM `postMessage` cache-first switching; registers only on `reactive` and `predictive` tiers)
+  - Created `apps/client/src/runtime/transport.ts` and `apps/client/src/runtime/prefetcher.ts` (WP 3C: native `CompressionStream('gzip')` request compression, `computeMinimalFieldDelta`, `ETag`/`304`, `priority: 'low'` background fetches, strict `250 KB` prefetch budget for compact JSON + thumbnails only, and `<5 ms` foreground `AbortController` preemption)
+  - Created `apps/client/src/storage/idbStore.ts` and `apps/client/src/runtime/syncEngine.ts` (WP 3D: `IndexedDbClientStore` and `MemoryClientStore` with `incidents_cache`, `mutation_wal`, and `dead_letter_queue`; graduated `2s`/`10s`/paused/token-bucket drain; non-blocking `400`/`409` DLQ isolation plus `discardConflict` and `rebaseAndRetryConflict` actions)
+  - Created `apps/client/src/workers/compute.worker.ts` and `apps/client/src/runtime/computeRouter.ts` (WP 3E: off-main-thread Local Edge Compute Web Worker running shared `runTriageCompute` with automatic `CRITICAL_PREEMPT`/`OFFLINE_FIRST` routing and `800 ms` server-timeout failover)
+  - Created tests:
+    - `apps/client/src/runtime/__tests__/fsm.test.ts` (4 tests)
+    - `apps/client/src/runtime/__tests__/prefetchAndTransport.test.ts` (3 tests)
+    - `apps/gateway/src/__tests__/clientSyncIntegration.test.ts` (2 live integration tests against the Fastify SQLite Gateway)
+- **Verification:**
+  - `npm run typecheck` passed across all 6 TypeScript workspaces
+  - `npm test` passed (`36/36` tests across 10 test files):
+    - Real `<20 KB` ML model + FSM predicts `tunnel_fade_15s` `>= 5s` before blackout; abrupt blackout switches in `<1s`; 60s `subway_flapping` stays bounded (`<= 4` transitions)
+    - Foreground preemption cancels in-flight prefetch in `<5 ms`; `CompressionStream('gzip')` + delta patches cut wire bytes `>65%`
+    - 1,000 offline mutations drained in `482 ms` via gzip batches (998 applied, #3 `409` and #17 `400` isolated in DLQ, rebase/discard and duplicate `duplicate_ignored` verified)
+    - Server vs. Local Edge Compute verified bit-identical with `<20 ms` local execution and timeout failover
+  - `npm run build --workspace=@webpulse/client` succeeded cleanly in `764 ms`
+  - Milestone M3 (Work Packages `3A`-`3E`) exit gate verified
